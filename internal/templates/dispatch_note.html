@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>派车单</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 10mm;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                margin: 0;
+                padding: 0;
+            }
+        }
+
+        body {
+            font-family: "SimSun", "宋体", serif;
+            font-size: 12pt;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .print-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .no-print.print-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .print-button button {
+            background: #07c160;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 24pt;
+            font-weight: bold;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+        }
+
+        .info-item {
+            flex: 1;
+            padding: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+
+        th,
+        td {
+            border: 1px solid #000;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #e0e0e0;
+            font-weight: bold;
+        }
+
+        .text-left {
+            text-align: left !important;
+        }
+
+        .signature-area {
+            margin-top: 50px;
+            display: flex;
+            justify-content: space-around;
+        }
+
+        .signature-block {
+            text-align: center;
+        }
+
+        .signature-line {
+            border-bottom: 1px solid #000;
+            width: 150px;
+            margin: 30px auto 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="no-print print-button">
+        <button onclick="window.print()">🖨️ 打印派车单</button>
+    </div>
+
+    <div class="print-container">
+        <div class="title">派 车 单</div>
+
+        <div class="info-row">
+            <div class="info-item"><strong>单据编号：</strong>{{.OrderNo}}</div>
+            <div class="info-item"><strong>派车日期：</strong>{{.DeliveryDate}}</div>
+        </div>
+
+        <div class="info-row">
+            <div class="info-item"><strong>客户名称：</strong>{{.CustomerName}}</div>
+            <div class="info-item"><strong>联系人：</strong>{{.ContactName}}</div>
+        </div>
+
+        <div class="info-row">
+            <div class="info-item"><strong>联系电话：</strong>{{.Phone}}</div>
+            <div class="info-item"><strong>收货地址：</strong>{{.Address}}</div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 8%;">序号</th>
+                    <th style="width: 35%;">产品名称</th>
+                    <th style="width: 20%;">规格</th>
+                    <th style="width: 12%;">单位</th>
+                    <th style="width: 25%;">数量</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $index, $item := .Items}}
+                <tr>
+                    <td>{{add $index 1}}</td>
+                    <td class="text-left">{{$item.ProductName}}</td>
+                    <td>{{$item.Spec}}</td>
+                    <td>吨</td>
+                    <td>{{printf "%.2f" $item.Quantity}}</td>
+                </tr>
+                {{end}}
+                <tr style="font-weight: bold; background-color: #f0f0f0;">
+                    <td colspan="4" class="text-left" style="padding-left: 20px;">总重量：</td>
+                    <td>{{printf "%.2f" .TotalQuantity}} 吨</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="margin: 25px 0; padding: 15px; background-color: #fffbe6; border: 1px solid #ffe58f;">
+            <p style="margin: 5px 0;"><strong>装货要求：</strong></p>
+            <p style="margin: 5px 0;">1. 请仔细核对货物名称、规格和数量</p>
+            <p style="margin: 5px 0;">2. 装车时注意货物安全，做好捆绑固定</p>
+            <p style="margin: 5px 0;">3. 到达后请联系收货人确认卸货</p>
+        </div>
+
+        <div style="margin: 20px 0;">
+            <p><strong>备注：</strong>{{.Remark}}</p>
+        </div>
+
+        <div class="signature-area">
+            <div class="signature-block">
+                <div>调度员</div>
+                <div class="signature-line"></div>
+                <div>日期：______</div>
+            </div>
+            <div class="signature-block">
+                <div>司机签字</div>
+                <div class="signature-line"></div>
+                <div>车牌号：______</div>
+            </div>
+            <div class="signature-block">
+                <div>收货人签字</div>
+                <div class="signature-line"></div>
+                <div>日期：______</div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

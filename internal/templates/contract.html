@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>购销合同</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 15mm;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                margin: 0;
+                padding: 0;
+            }
+        }
+
+        body {
+            font-family: "SimSun", "宋体", serif;
+            font-size: 12pt;
+            line-height: 1.5;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .print-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .no-print.print-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .print-button button {
+            background: #1989fa;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(25, 137, 250, 0.3);
+        }
+
+        .print-button button:hover {
+            background: #0d7de0;
+        }
+
+        body {
+            font-family: "SimSun", "宋体", serif;
+            font-size: 12pt;
+            line-height: 1.5;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 11pt;
+        }
+
+        .header-left {
+            text-align: left;
+        }
+
+        .header-right {
+            text-align: right;
+        }
+
+        .party-info {
+            margin-bottom: 8px;
+        }
+
+        .section-title {
+            font-weight: bold;
+            margin: 15px 0 8px 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 11pt;
+        }
+
+        th,
+        td {
+            border: 1px solid #000;
+            padding: 6px 8px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #f0f0f0;
+            font-weight: bold;
+        }
+
+        .text-left {
+            text-align: left !important;
+        }
+
+        .text-right {
+            text-align: right !important;
+        }
+
+        .terms {
+            margin: 10px 0;
+            line-height: 1.8;
+            font-size: 11pt;
+        }
+
+        .terms p {
+            margin: 5px 0;
+            text-indent: 2em;
+        }
+
+        .signature-area {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            padding: 15px;
+            border: 1px solid #000;
+        }
+
+        .signature-block {
+            width: 48%;
+        }
+
+        .signature-item {
+            margin: 8px 0;
+            line-height: 2;
+        }
+
+        .total-row {
+            font-weight: bold;
+            background-color: #f8f8f8;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="no-print print-button">
+        <button onclick="window.print()">🖨️ 打印合同</button>
+    </div>
+
+    <div class="print-container">
+        <div class="header">
+            <div class="header-left">
+                <div>甲方：{{.SellerName}}</div>
+            </div>
+            <div class="header-right">
+                <div>合同编号：{{.ContractNo}}</div>
+                <div>签订地点：{{.SignLocation}}</div>
+                <div>签订时间：{{.SignDate}}</div>
+            </div>
+        </div>
+
+        <div class="party-info">
+            <strong>乙方：{{.BuyerName}}</strong><br>
+            为明确双方责任，确保合同顺利执行，经双方协商，达成如下协议：
+        </div>
+
+        <div class="section-title">一、产品名称、规格、数量、单价、金额、材质</div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 5%;">序号</th>
+                    <th style="width: 20%;">材料名称</th>
+                    <th style="width: 12%;">规格型号</th>
+                    <th style="width: 8%;">单位</th>
+                    <th style="width: 10%;">数量</th>
+                    <th style="width: 12%;">单价(元)</th>
+                    <th style="width: 15%;">金额(元)</th>
+                    <th style="width: 18%;">备注</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $index, $item := .Items}}
+                <tr>
+                    <td>{{add $index 1}}</td>
+                    <td class="text-left">{{$item.ProductName}}</td>
+                    <td>{{$item.Spec}}</td>
+                    <td>吨</td>
+                    <td>{{printf "%.2f" $item.Quantity}}</td>
+                    <td class="text-right">{{printf "%.0f" $item.UnitPrice}}</td>
+                    <td class="text-right">{{printf "%.0f" $item.Subtotal}}</td>
+                    <td>{{$item.Remark}}</td>
+                </tr>
+                {{end}}
+                <tr class="total-row">
+                    <td colspan="6" class="text-right">合计金额(元/含税/大写金额为准)：</td>
+                    <td class="text-right">{{printf "%.2f" .TotalAmount}}</td>
+                    <td>{{.TotalAmountChinese}}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="terms">
+            <p>二、质量要求、技术标准、按国家标准材质</p>
+            <p>三、交（提）货地点及时间：甲方货源由乙方自提</p>
+            <p>四、运输方式和费用负担：甲方负责装车运费，乙方货到付款并承担卸货费用</p>
+            <p>五、合理损耗及计算方法：按国际标准计算</p>
+            <p>六、结算方式及期限：甲方应在款到发货，如遇特殊情况时间顺延</p>
+            <p>七、标的物所有权转移时机条转移：由乙方承担全部责任，标的物权甲方所有</p>
+            <p>八、合同争议解决方式：本合同履行过程中发生的争议，由双方当事人协商解决；协商不成的，提交合同签定地人民法院诉讼</p>
+            <p>九、本合同一式两份，壹叁壹后生效，双方壹致审核报告</p>
+            <p>十、未尽条款按合同法和国家其他法规及补充条款执行</p>
+            {{if .CustomTerms}}
+            <p><strong>补充条款：</strong></p>
+            <p>{{.CustomTerms}}</p>
+            {{end}}
+            {{if .DeliveryDate}}
+            <p><strong>交货日期：</strong>{{.DeliveryDate}}</p>
+            {{end}}
+        </div>
+
+        <div class="signature-area">
+            <div class="signature-block">
+                <div style="text-align: center; font-weight: bold; margin-bottom: 10px;">甲方：{{.SellerName}}</div>
+                <div class="signature-item">法定代表人：{{.SellerLegalPerson}}</div>
+                <div class="signature-item">委托代理人：</div>
+                <div class="signature-item">电话：{{.SellerPhone}}</div>
+                <div class="signature-item">开户银行：{{.SellerBankName}}</div>
+                <div class="signature-item">账号：{{.SellerBankAccount}}</div>
+                <div class="signature-item">地址：</div>
+            </div>
+            <div class="signature-block">
+                <div style="text-align: center; font-weight: bold; margin-bottom: 10px;">乙方：{{.BuyerName}}</div>
+                <div class="signature-item">法定代表人：{{.BuyerLegalPerson}}</div>
+                <div class="signature-item">委托代理人：{{.BuyerContact}}</div>
+                <div class="signature-item">电话：{{.BuyerPhone}}</div>
+                <div class="signature-item">税号：{{.BuyerTaxID}}</div>
+                <div class="signature-item">开户银行：{{.BuyerBankName}}</div>
+                <div class="signature-item">账号：{{.BuyerBankAccount}}</div>
+                <div class="signature-item">地址：{{.BuyerAddress}}</div>
+            </div>
+        </div>
+</body>
+
+</html>
