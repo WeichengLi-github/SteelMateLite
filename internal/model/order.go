@@ -40,7 +40,9 @@ type OrderItem struct {
 	QuantityPcs    int     `json:"quantity_pcs"`
 	QuantityWeight float64 `json:"quantity_weight" gorm:"not null"`
 	UnitPrice      float64 `json:"unit_price" gorm:"not null"`
-	CostPrice      float64 `json:"cost_price"` // 成本价（加权平均或调货进价）
+	CostPrice      float64 `json:"cost_price"`   // 成本价（加权平均或调货进价）
+	DealPrice      float64 `json:"deal_price"`   // 成交单价（调价后）
+	DisplaySpec    string  `json:"display_spec"` // 显示规格（可覆盖原规格，用于报价单展示）
 	Subtotal       float64 `json:"subtotal" gorm:"not null"`
 
 	Product Product `json:"product" gorm:"foreignKey:ProductID"`

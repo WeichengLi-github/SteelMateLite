@@ -10,6 +10,7 @@ import (
 
 	"github.com/steelmate/lite/internal/model"
 	"github.com/steelmate/lite/internal/repository"
+	"github.com/steelmate/lite/internal/util"
 )
 
 // AIService AI 识别业务服务
@@ -38,14 +39,17 @@ func NewAIService(
 
 // ParsedVendorItem AI 识别的价格条目
 type ParsedVendorItem struct {
-	ProductName string  `json:"product_name"` // 品名
-	Spec        string  `json:"spec"`         // 规格
-	Factory     string  `json:"factory"`      // 厂家
-	TaxedPrice  float64 `json:"taxed_price"`  // 含税价
-	BarePrice   float64 `json:"bare_price"`   // 不含税价
-	Price       float64 `json:"price"`        // 兼容旧格式
-	PriceType   string  `json:"price_type"`   // taxed / bare
-	Confidence  float64 `json:"confidence"`   // 识别置信度
+	ProductName   string   `json:"product_name"`   // 品名
+	Spec          string   `json:"spec"`           // 原始规格（兼容旧格式）
+	SpecSize      string   `json:"spec_size"`      // 公称尺寸（如 "1.5寸"、"DN40"）
+	SpecThickness float64  `json:"spec_thickness"` // 壁厚（mm）
+	SpecAttrs     []string `json:"spec_attrs"`     // 其他属性（冷水、热镀等）
+	Factory       string   `json:"factory"`        // 厂家
+	TaxedPrice    float64  `json:"taxed_price"`    // 含税价
+	BarePrice     float64  `json:"bare_price"`     // 不含税价
+	Price         float64  `json:"price"`          // 兼容旧格式
+	PriceType     string   `json:"price_type"`     // taxed / bare
+	Confidence    float64  `json:"confidence"`     // 识别置信度
 }
 
 // ParseVendorSheetResult 报价单解析结果
@@ -69,26 +73,34 @@ const priceParsePrompt = `你是一个专业的钢材价格识别助手。请识
   "tax_included": true或false(整体是否含税),
   "prices": [
     {
-      "product_name": "品名(如：焊管、螺纹钢)",
-      "spec": "规格(如：DN100、φ20)",
+      "product_name": "品名(如：镀锌管、焊管、螺纹钢)",
+      "spec": "原始规格字符串(如：DN100 x 3.25mm、4寸3.75)",
+      "spec_size": "公称尺寸(保留原始写法，如1.5寸、DN40、48管)",
+      "spec_thickness": 壁厚数值(仅数字，单位mm，如2.75，无则null),
+      "spec_attrs": ["属性1", "属性2"],
       "factory": "厂家(如有)",
       "taxed_price": 含税单价(数字),
-      "bare_price": 不含税单价(数字,如无则为null),
+      "bare_price": 不含税单价(数字,如无则null),
       "confidence": 识别置信度(0-1)
     }
   ]
 }
 
-重要规则：
+**字段说明**：
+1. spec: 完整原始规格字符串，用于人工校对
+2. spec_size: 公称尺寸，保留原始写法
+3. spec_thickness: 壁厚，仅提取数字
+4. spec_attrs: 其他属性数组
+
+**常见属性关键词**：
+- 用途：冷水、热水、消防、燃气
+- 工艺：热镀、冷镀、涂塑、衬塑
+- 标准：国标、非标、下差
+
+**规则**：
 1. 价格单位是 元/吨
-2. 如果图片中同时有含税和不含税价格，都要提取
-3. **规格字段必须完整提取所有描述性文字**，包括但不限于：
-   - 尺寸数字（如 1.2寸、1.5寸、φ25）
-   - 材质/工艺（如 热圆、冷拔、镀锌）
-   - 用途/类型（如 冷水、热水、消防）
-   - 产地/厂家标识
-   例如："1.5寸 冷水" 不要简化成 "1.5寸"
-4. 只返回JSON，不要其他文字`
+2. 如图片同时有含税和不含税价格，都要提取
+3. 只返回JSON，不要其他文字`
 
 // ParseVendorSheet 解析报价单图片
 func (s *AIService) ParseVendorSheet(imageBase64 string) (*ParseVendorSheetResult, error) {
@@ -164,10 +176,20 @@ func (s *AIService) SaveParsedItems(sheet *model.VendorPriceSheet, parseResult *
 	ambiguousCandidates := make(map[int][]ProductCandidate)
 
 	for _, parsed := range parseResult.Items {
+		// 构造原始规格字符串（如果 AI 没返回）
+		rawSpec := parsed.Spec
+		if rawSpec == "" {
+			if parsed.SpecThickness > 0 {
+				rawSpec = fmt.Sprintf("%s x %.2f", parsed.SpecSize, parsed.SpecThickness)
+			} else {
+				rawSpec = parsed.SpecSize
+			}
+		}
+
 		item := model.VendorItem{
 			SheetID:       sheet.ID,
 			RawName:       parsed.ProductName,
-			RawSpec:       parsed.Spec,
+			RawSpec:       rawSpec,
 			RawFactory:    parsed.Factory,
 			IsTaxIncluded: parseResult.TaxIncluded,
 			IsActive:      true,
@@ -189,7 +211,7 @@ func (s *AIService) SaveParsedItems(sheet *model.VendorPriceSheet, parseResult *
 		item.CalculatePriceNoTax()
 
 		// 初步规则匹配
-		candidates := s.getTopMatches(parsed.ProductName, parsed.Spec, products, 5)
+		candidates := s.getTopMatches(parsed.ProductName, rawSpec, products, 5)
 		if len(candidates) > 0 {
 			best := candidates[0]
 			// 策略：如果最佳匹配分 > 0.8，直接采纳；否则调用 LLM
@@ -251,34 +273,116 @@ type ProductCandidate struct {
 	Score   float64        `json:"score"`
 }
 
-// getTopMatches 获取匹配度最高的 Top N 候选
+// getTopMatches 获取匹配度最高的 Top N 候选（结构化多级匹配）
+// 匹配优先级：Category → StandardSize → Thickness → Attributes
 func (s *AIService) getTopMatches(rawName, rawSpec string, products []model.Product, topN int) []ProductCandidate {
 	if rawName == "" && rawSpec == "" {
 		return nil
 	}
 
-	// DEBUG: 针对特定难以匹配的情况打印日志
-	isDebug := strings.Contains(rawName, "特径")
+	// 1. 检测品类
+	category := util.DetectCategory(rawName)
+
+	// 2. 归一化口径
+	normalizedSize := util.NormalizeSizeFromSpec(rawSpec)
+
+	// 3. 提取厚度
+	thickness := util.ParseThickness(rawSpec)
+
+	// 4. 提取属性
+	attrs := util.ExtractAttributes(rawName + " " + rawSpec)
+
+	// DEBUG 日志
+	isDebug := strings.Contains(rawName, "特径") || strings.Contains(rawName, "DEBUG")
 	if isDebug {
-		fmt.Printf("DEBUG: Finding matches for [%s|%s] in %d products\n", rawName, rawSpec, len(products))
+		fmt.Printf("DEBUG: Structured match for [%s|%s]\n", rawName, rawSpec)
+		fmt.Printf("  Category: %s, Size: %s, Thickness: %.2f, Attrs: %v\n", category, normalizedSize, thickness, attrs)
 	}
 
 	var candidates []ProductCandidate
 	for i := range products {
 		p := &products[i]
-		score := s.calculateMatchScore(rawName, rawSpec, p.Name, p.Spec)
 
-		// DEBUG LOG for specific cases
-		if isDebug && score > 0 {
-			// 仅打印得分较高或品名相关的，避免日志刷屏
-			if score > 0.1 || strings.Contains(p.Name, "镀锌") {
-				fmt.Printf("  -> Cand: [%s|%s] Score: %.2f\n", p.Name, p.Spec, score)
+		// === Level 1: 品类过滤 ===
+		// 如果都有品类信息且不匹配，跳过
+		if category != "" && p.Category != "" && category != p.Category {
+			continue
+		}
+
+		// === Level 2: 口径过滤 ===
+		productSize := p.StandardSize
+		if productSize == "" {
+			// 兼容旧数据：从 Spec 归一化
+			productSize = util.NormalizeSizeFromSpec(p.Spec)
+		}
+		if normalizedSize != "" && productSize != "" && normalizedSize != productSize {
+			continue
+		}
+
+		// === Level 3 & 4: 计算匹配分数 ===
+		var score float64
+
+		// 口径匹配（权重 0.5）
+		if normalizedSize != "" && productSize != "" && normalizedSize == productSize {
+			score += 0.5
+		} else if normalizedSize == "" || productSize == "" {
+			// 无法比较口径，给予基础分
+			score += 0.2
+		}
+
+		// 厚度匹配（权重 0.35）
+		productThickness := p.Thickness
+		if productThickness == 0 {
+			productThickness = util.ParseThickness(p.Spec)
+		}
+		if thickness > 0 && productThickness > 0 {
+			diff := thickness - productThickness
+			if diff < 0 {
+				diff = -diff
+			}
+			if diff <= 0.05 {
+				score += 0.35 // 完美匹配
+			} else if diff <= 0.25 {
+				score += 0.20 // 接近匹配
+			} else if diff <= 0.5 {
+				score += 0.10 // 部分匹配
+			}
+		} else if thickness == 0 && productThickness == 0 {
+			score += 0.15 // 都无厚度信息
+		}
+
+		// 属性匹配（权重 0.15）
+		if len(attrs) > 0 && p.Attributes != "" {
+			matchCount := 0
+			for _, attr := range attrs {
+				if strings.Contains(p.Attributes, attr) {
+					matchCount++
+				}
+			}
+			if matchCount > 0 {
+				attrScore := float64(matchCount) / float64(len(attrs))
+				score += 0.15 * attrScore
 			}
 		}
 
-		// Lowered threshold from 0.3 to 0.1 to let LLM decide on weak matches
-		if score > 0.1 {
+		// 品类加分
+		if category != "" && p.Category == category {
+			score += 0.1
+		}
+
+		// 品名包含匹配加分
+		if strings.Contains(p.Name, rawName) || strings.Contains(rawName, p.Name) {
+			score += 0.05
+		}
+
+		// 过滤低分
+		if score > 0.2 {
 			candidates = append(candidates, ProductCandidate{Product: p, Score: score})
+		}
+
+		if isDebug && score > 0.2 {
+			fmt.Printf("  -> Cand: [%s|%s] Size:%s Thick:%.2f Score: %.2f\n",
+				p.Name, p.Spec, productSize, productThickness, score)
 		}
 	}
 
@@ -291,6 +395,117 @@ func (s *AIService) getTopMatches(rawName, rawSpec string, products []model.Prod
 		return candidates[:topN]
 	}
 	return candidates
+}
+
+// MatchResult 匹配结果
+type MatchResult struct {
+	Product    *model.Product `json:"product"`
+	Score      float64        `json:"score"`
+	MatchLevel string         `json:"match_level"` // exact, size_match, partial
+}
+
+// FindBestMatch 层次化匹配函数
+// 匹配优先级：StandardSize（精确） → Thickness（容差±0.05mm） → Attributes（加分）
+func (s *AIService) FindBestMatch(parsed ParsedVendorItem, products []model.Product) *MatchResult {
+	if len(products) == 0 {
+		return nil
+	}
+
+	// 使用规范化工具处理尺寸
+	normalizedSize := util.NormalizeSpec(parsed.SpecSize)
+	if normalizedSize == "" && parsed.Spec != "" {
+		// 兼容旧格式，从 Spec 中提取尺寸
+		normalizedSize = util.NormalizeSpec(parsed.Spec)
+	}
+
+	var bestMatch *MatchResult
+
+	for i := range products {
+		p := &products[i]
+		var score float64
+		matchLevel := "partial"
+
+		// 1. 第一级：StandardSize 精确匹配（权重 0.5）
+		productStdSize := p.StandardSize
+		if productStdSize == "" {
+			// 兼容旧数据，从 Spec 规范化
+			productStdSize = util.NormalizeSpec(p.Spec)
+		}
+
+		if normalizedSize != "" && productStdSize != "" {
+			if normalizedSize == productStdSize {
+				score += 0.5
+				matchLevel = "size_match"
+			} else {
+				// 尺寸不匹配，大幅降低匹配可能性
+				continue
+			}
+		}
+
+		// 2. 第二级：Thickness 厚度匹配（权重 0.35，允许±0.05mm误差）
+		if parsed.SpecThickness > 0 && p.Thickness > 0 {
+			diff := parsed.SpecThickness - p.Thickness
+			if diff < 0 {
+				diff = -diff
+			}
+			if diff <= 0.05 {
+				score += 0.35
+				matchLevel = "exact"
+			} else if diff <= 0.25 {
+				score += 0.15 // 部分厚度匹配
+			}
+		} else if parsed.SpecThickness == 0 && p.Thickness == 0 {
+			// 两者都无厚度数据，不扣分
+			score += 0.15
+		}
+
+		// 3. 第三级：Attributes 属性匹配（权重 0.15）
+		if len(parsed.SpecAttrs) > 0 && p.Attributes != "" {
+			// 简单的属性字符串包含匹配
+			attrMatchCount := 0
+			for _, attr := range parsed.SpecAttrs {
+				if strings.Contains(p.Attributes, attr) {
+					attrMatchCount++
+				}
+			}
+			if attrMatchCount > 0 {
+				attrScore := float64(attrMatchCount) / float64(len(parsed.SpecAttrs))
+				score += 0.15 * attrScore
+			}
+		}
+
+		// 4. 品名匹配加分
+		if parsed.ProductName != "" && p.Name != "" {
+			if strings.Contains(p.Name, parsed.ProductName) || strings.Contains(parsed.ProductName, p.Name) {
+				score += 0.1
+			}
+		}
+
+		// 更新最佳匹配
+		if bestMatch == nil || score > bestMatch.Score {
+			bestMatch = &MatchResult{
+				Product:    p,
+				Score:      score,
+				MatchLevel: matchLevel,
+			}
+		}
+	}
+
+	// 过滤低分匹配
+	if bestMatch != nil && bestMatch.Score < 0.3 {
+		return nil
+	}
+
+	return bestMatch
+}
+
+// FindBestMatchStructured 使用结构化规格进行匹配（便捷函数）
+func (s *AIService) FindBestMatchStructured(specSize string, thickness float64, attrs []string, products []model.Product) *MatchResult {
+	return s.FindBestMatch(ParsedVendorItem{
+		SpecSize:      specSize,
+		SpecThickness: thickness,
+		SpecAttrs:     attrs,
+	}, products)
 }
 
 // resolveMatchesWithLLM 使用 LLM 批量解决模糊匹配

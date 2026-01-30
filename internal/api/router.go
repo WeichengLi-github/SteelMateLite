@@ -78,6 +78,7 @@ func SetupRouter(db *gorm.DB, aiService interface{}) *gin.Engine {
 		{
 			orders.GET("", GetOrdersHandler)
 			orders.GET("/:id", GetOrderDetailHandler)
+			orders.GET("/:id/spec-groups", GetOrderSpecGroupsHandler)
 			orders.PATCH("/:id/price", UpdateOrderPriceHandler)
 			orders.POST("/:id/cancel", CancelOrderHandler)
 			orders.PATCH("/:id/status", UpdateOrderStatusHandler)
@@ -93,6 +94,7 @@ func SetupRouter(db *gorm.DB, aiService interface{}) *gin.Engine {
 		products := api.Group("/products")
 		{
 			products.GET("", GetProductsHandler)
+			products.DELETE("", ClearProductsHandler) // 新增：清空产品
 			products.GET("/:id", GetProductDetailHandler)
 			products.POST("", CreateProductHandler)
 			products.PATCH("/:id", UpdateProductHandler)

@@ -7,10 +7,14 @@ import "time"
 // 参考文档：docs/database_design.md § 1
 type Product struct {
 	ID             int       `json:"id" gorm:"primaryKey"`
-	Name           string    `json:"name" gorm:"not null"`              // 类型（如：螺纹钢、工字钢）
-	Spec           string    `json:"spec" gorm:"not null"`              // 规格型号（如：φ20、10#）
-	WeightPerUnit  float64   `json:"weight_per_unit"`                   // 理论单位重量
-	Unit           string    `json:"unit" gorm:"default:'吨'"`          // 基本单位
+	Name           string    `json:"name" gorm:"not null"`       // 品类名称（如：镀锌管、焊管）
+	Spec           string    `json:"spec"`                       // 原始规格（兼容旧数据）
+	Category       string    `json:"category" gorm:"index"`      // 标准化品类代码（galvanized_pipe, welded_pipe）
+	StandardSize   string    `json:"standard_size" gorm:"index"` // 标准化尺寸（DN40, DN50）
+	Thickness      float64   `json:"thickness"`                  // 壁厚（mm）
+	Attributes     string    `json:"attributes"`                 // 属性标签（JSON数组，如["冷水","热镀"]）
+	WeightPerUnit  float64   `json:"weight_per_unit"`            // 理论单位重量
+	Unit           string    `json:"unit" gorm:"default:'吨'"`    // 基本单位
 	DefaultTaxRate float64   `json:"default_tax_rate" gorm:"default:0.13"`
 	CreatedAt      time.Time `json:"created_at"`
 }
@@ -26,7 +30,7 @@ type PriceHistory struct {
 	PriceType  string    `json:"price_type" gorm:"not null"` // taxed | bare
 	Remark     string    `json:"remark"`
 	CreatedAt  time.Time `json:"created_at"`
-	
+
 	// 关联
 	Product Product `gorm:"foreignKey:ProductID"`
 }

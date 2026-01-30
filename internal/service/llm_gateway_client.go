@@ -24,7 +24,7 @@ func NewLlmGatewayClient(baseURL, apiKey, provider, model string) *LlmGatewayCli
 	return &LlmGatewayClient{
 		baseURL: baseURL,
 		httpClient: &http.Client{
-			Timeout: 120 * time.Second, // AI 调用可能较慢
+			Timeout: 300 * time.Second, // 增加到 5 分钟，防止大模型响应超时
 		},
 		apiKey:   apiKey,
 		provider: provider,

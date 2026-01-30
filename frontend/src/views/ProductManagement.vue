@@ -2,7 +2,17 @@
   <div class="product-management">
     <van-nav-bar title="产品管理" left-arrow @click-left="$router.back()">
       <template #right>
-        <van-icon name="plus" size="20" @click="showAddDialog = true" />
+        <van-icon name="plus" size="20" style="margin-right: 16px" @click="showAddDialog = true" />
+        <van-popover
+          v-model:show="showActions"
+          :actions="[{ text: '清空产品库', icon: 'delete-o', color: '#ee0a24' }]"
+          @select="onSelectAction"
+          placement="bottom-end"
+        >
+          <template #reference>
+            <van-icon name="ellipsis" size="20" />
+          </template>
+        </van-popover>
       </template>
     </van-nav-bar>
 
@@ -12,21 +22,21 @@
       <van-empty v-if="products.length === 0 && !loading" description="暂无产品，点击右上角添加" />
       
       <van-cell-group v-else inset style="margin-top: 12px;">
-        <van-swipe-cell v-for="product in filteredProducts" :key="product.id">
-          <van-cell 
-            :title="product.name" 
-            :label="'规格: ' + product.spec"
-            is-link
-            @click="editProduct(product)"
-          >
-            <template #right-icon>
-              <van-tag v-if="product.unit" plain type="primary" size="medium">{{ product.unit }}</van-tag>
-            </template>
-          </van-cell>
-          <template #right>
-            <van-button square type="danger" text="删除" @click="deleteProduct(product)" />
+        <van-cell 
+          v-for="product in filteredProducts" 
+          :key="product.id"
+          :title="product.name" 
+          :label="'规格: ' + product.spec"
+          is-link
+          @click="editProduct(product)"
+        >
+          <template #right-icon>
+            <div style="display: flex; align-items: center;">
+              <van-tag v-if="product.unit" plain type="primary" size="medium" style="margin-right: 12px">{{ product.unit }}</van-tag>
+              <van-icon name="delete-o" size="18" color="#ee0a24" @click.stop="deleteProduct(product)" />
+            </div>
           </template>
-        </van-swipe-cell>
+        </van-cell>
       </van-cell-group>
     </van-pull-refresh>
 
@@ -75,6 +85,7 @@ const saving = ref(false)
 const products = ref([])
 const searchKeyword = ref('')
 const showAddDialog = ref(false)
+const showActions = ref(false)
 const editingProduct = ref(null)
 
 const form = ref({
@@ -151,6 +162,50 @@ async function deleteProduct(product) {
   } catch (e) {
     if (e !== 'cancel') {
       showToast('删除失败: ' + e.message)
+    }
+  }
+}
+
+function onSelectAction(action) {
+  if (action.text === '清空产品库') {
+    confirmClearProducts()
+  }
+}
+
+async function confirmClearProducts() {
+  try {
+    await showConfirmDialog({
+      title: '高危操作警告',
+      message: '确定要清空所有产品数据吗？\n这将删除全部商品记录！\n(如果删除失败，可能因为有关联数据，请联系管理员)',
+      confirmButtonColor: '#ee0a24'
+    })
+    
+    // 第一次尝试普通删除（非强制）
+    try {
+        await api.clearProducts(false)
+        showSuccessToast('产品库已清空，请重启服务以加载新种子数据')
+        loadProducts()
+    } catch (e) {
+        // 捕获 API 返回的错误信息
+        const errMsg = e.response?.data?.message || e.message
+        
+        // 如果提示需要强制删除
+        if (errMsg && errMsg.includes('force=true')) {
+             await showConfirmDialog({
+                title: '存在关联数据',
+                message: '无法直接删除：' + errMsg + '\n\n是否强制删除所有关联数据（订单、库存、行情）？\n此操作不可恢复！',
+                confirmButtonColor: '#ee0a24'
+            })
+            await api.clearProducts(true)
+            showSuccessToast('已强制清空所有数据，请重启服务')
+            loadProducts()
+        } else {
+            throw e
+        }
+    }
+  } catch (e) {
+    if (e !== 'cancel') {
+      showToast('清空失败: ' + (e.response?.data?.message || e.message))
     }
   }
 }

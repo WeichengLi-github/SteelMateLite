@@ -427,11 +427,61 @@ func GetOrderDetailHandler(c *gin.Context) {
 	SuccessResponse(c, order)
 }
 
-// UpdateOrderPriceHandler 修改订单价格
+// UpdateOrderPriceHandler 修改订单价格（按规格批量调价）
 // PATCH /api/orders/:id/price
 func UpdateOrderPriceHandler(c *gin.Context) {
-	// TODO: 实现价格修改
-	ErrorResponse(c, http.StatusNotImplemented, "待实现")
+	orderID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	var req struct {
+		Criteria service.SpecCriteria `json:"criteria" binding:"required"`
+		Rule     service.MarkupRule   `json:"rule" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	db := c.MustGet("db").(*gorm.DB)
+	inventoryService := service.NewInventoryService(db)
+	orderService := service.NewOrderService(db, inventoryService)
+
+	result, err := orderService.ApplySpecPricing(orderID, req.Criteria, req.Rule)
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	SuccessResponse(c, result)
+}
+
+// GetOrderSpecGroupsHandler 获取订单按规格分组
+// GET /api/orders/:id/spec-groups
+func GetOrderSpecGroupsHandler(c *gin.Context) {
+	orderID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "invalid order id")
+		return
+	}
+
+	db := c.MustGet("db").(*gorm.DB)
+	inventoryService := service.NewInventoryService(db)
+	orderService := service.NewOrderService(db, inventoryService)
+
+	groups, err := orderService.GetOrderItemsBySpec(orderID)
+	if err != nil {
+		ErrorResponse(c, http.StatusNotFound, err.Error())
+		return
+	}
+
+	SuccessResponse(c, gin.H{
+		"order_id": orderID,
+		"groups":   groups,
+	})
 }
 
 // CancelOrderHandler 取消订单

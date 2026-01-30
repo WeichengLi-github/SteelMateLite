@@ -206,3 +206,43 @@ func DeleteProductHandler(c *gin.Context) {
 
 	SuccessResponse(c, gin.H{"message": "删除成功"})
 }
+
+// ClearProductsHandler 清空所有产品
+// DELETE /api/products
+func ClearProductsHandler(c *gin.Context) {
+	db := c.MustGet("db").(*gorm.DB)
+	force := c.Query("force") == "true"
+
+	if !force {
+		// 检查关联表
+		var count int64
+		// 检查 DailyMarketPrice
+		db.Model(&model.DailyMarketPrice{}).Count(&count)
+		if count > 0 {
+			ErrorResponse(c, http.StatusBadRequest, "存在市场价格记录，请使用 force=true 强制删除")
+			return
+		}
+		// 检查 OrderItem
+		db.Model(&model.OrderItem{}).Count(&count)
+		if count > 0 {
+			ErrorResponse(c, http.StatusBadRequest, "存在订单记录，请使用 force=true 强制删除")
+			return
+		}
+		// 检查 InventoryBatch
+		db.Model(&model.InventoryBatch{}).Count(&count)
+		if count > 0 {
+			ErrorResponse(c, http.StatusBadRequest, "存在库存记录，请使用 force=true 强制删除")
+			return
+		}
+	}
+
+	if err := db.Exec("DELETE FROM products").Error; err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "清空失败: "+err.Error())
+		return
+	}
+
+	// 重置自增 ID (仅限 SQLite)
+	db.Exec("DELETE FROM sqlite_sequence WHERE name='products'")
+
+	SuccessResponse(c, gin.H{"message": "产品库已清空，重启服务可重新加载种子数据"})
+}

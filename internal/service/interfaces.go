@@ -73,6 +73,48 @@ type OrderService interface {
 	// UpdateOrderStatus 更新订单状态
 	// 状态机验证：docs/PRD.md § 4.2
 	UpdateOrderStatus(orderID int, newStatus string) error
+
+	// ApplySpecPricing 按规格批量调价
+	// 仅对当前订单生效（一单一议）
+	ApplySpecPricing(orderID int, criteria SpecCriteria, rule MarkupRule) (*SpecPricingResult, error)
+
+	// GetOrderItemsBySpec 获取订单明细并按规格分组
+	GetOrderItemsBySpec(orderID int) ([]SpecGroup, error)
+}
+
+// SpecCriteria 规格匹配条件
+type SpecCriteria struct {
+	ProductName  string  `json:"product_name"`  // 品名（如：镀锌管）
+	StandardSize string  `json:"standard_size"` // 标准化尺寸（如：DN40）
+	Thickness    float64 `json:"thickness"`     // 厚度（mm）
+}
+
+// MarkupRule 加价规则
+type MarkupRule struct {
+	Type        string  `json:"type"`         // percent | fixed
+	Value       float64 `json:"value"`        // 百分比（如 5 表示 5%）或固定金额（元/吨）
+	DisplaySpec string  `json:"display_spec"` // 可选：覆盖显示规格
+}
+
+// SpecPricingResult 规格调价结果
+type SpecPricingResult struct {
+	AffectedItems  int     `json:"affected_items"`  // 受影响行数
+	TotalWeight    float64 `json:"total_weight"`    // 总重量
+	OriginalAmount float64 `json:"original_amount"` // 原金额
+	NewAmount      float64 `json:"new_amount"`      // 新金额
+	ExtraProfit    float64 `json:"extra_profit"`    // 额外利润
+}
+
+// SpecGroup 规格分组
+type SpecGroup struct {
+	ProductName  string  `json:"product_name"`   // 品名
+	StandardSize string  `json:"standard_size"`  // 标准尺寸
+	Thickness    float64 `json:"thickness"`      // 厚度
+	ItemCount    int     `json:"item_count"`     // 行数
+	TotalWeight  float64 `json:"total_weight"`   // 总重量
+	AvgUnitPrice float64 `json:"avg_unit_price"` // 平均单价
+	AvgCostPrice float64 `json:"avg_cost_price"` // 平均成本价
+	ItemIDs      []int   `json:"item_ids"`       // 包含的 OrderItem IDs
 }
 
 // ContractService 合同服务接口

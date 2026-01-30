@@ -169,3 +169,7 @@ export const updateProduct = (id, data) => {
 export const deleteProduct = (id) => {
     return request.delete(`/products/${id}`)
 }
+
+export const clearProducts = (force = false) => {
+    return request.delete('/products', { params: { force } })
+}
