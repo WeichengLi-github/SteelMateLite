@@ -3,9 +3,10 @@ package main
 import (
 	"fmt"
 	"log"
-	
+
 	"github.com/steelmate/lite/internal/api"
 	"github.com/steelmate/lite/internal/repository"
+	"github.com/steelmate/lite/internal/service"
 	"github.com/steelmate/lite/pkg/config"
 )
 
@@ -27,9 +28,31 @@ func main() {
 	}
 	fmt.Println("✅ 数据库初始化成功")
 
+	// 初始化服务
+	fmt.Println("\n🔄 初始化业务服务...")
+	inventoryService := service.NewInventoryService(db)
+
+	// 初始化 AI 服务
+	llmClient := service.NewLlmGatewayClient(cfg.LlmGatewayURL, cfg.AIKey, cfg.AIProvider, cfg.AIModel)
+	vendorItemRepo := repository.NewVendorItemRepository(db)
+	sheetRepo := repository.NewVendorPriceSheetRepository(db)
+	productRepo := repository.NewProductRepository(db)
+	aiService := service.NewAIService(llmClient, vendorItemRepo, sheetRepo, productRepo)
+
+	// 构建 AI 配置 (兼容旧服务)
+	aiConfig := service.AIServiceConfig{
+		Provider:  cfg.AIProvider,
+		APIKey:    cfg.AIKey,
+		Model:     cfg.AIModel,
+		MaxTokens: 16384,
+	}
+
+	api.InitMarketPriceService(db, inventoryService, aiConfig)
+	fmt.Println("✅ 业务服务初始化成功")
+
 	// 初始化HTTP路由
 	fmt.Println("\n🔄 配置API路由...")
-	router := api.SetupRouter(db)
+	router := api.SetupRouter(db, aiService)
 	fmt.Println("✅ 路由配置完成")
 
 	// 启动服务器

@@ -55,6 +55,18 @@ const routes = [
         component: () => import('@/views/Reconciliation.vue'),
         meta: { title: '同行对账' }
     },
+    {
+        path: '/market-price',
+        name: 'MarketPrice',
+        component: () => import('@/views/MarketPrice.vue'),
+        meta: { title: '每日行情' }
+    },
+    {
+        path: '/products',
+        name: 'ProductManagement',
+        component: () => import('@/views/ProductManagement.vue'),
+        meta: { title: '产品管理' }
+    },
     // PC端管理后台
     {
         path: '/admin',

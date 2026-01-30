@@ -11,19 +11,19 @@
           </van-tag>
         </template>
       </van-cell>
-      <van-cell title="客户" :value="order.Customer?.company_name" />
-      <van-cell title="联系电话" :value="order.Customer?.phone || '-'" />
+      <van-cell title="客户" :value="order.customer?.company_name" />
+      <van-cell title="联系电话" :value="order.customer?.phone || '-'" />
       <van-cell title="订单金额" :value="'¥' + order.total_amount?.toFixed(2)" />
       <van-cell title="已付金额" :value="'¥' + order.paid_amount?.toFixed(2)" />
       <van-cell title="待收金额" :value="'¥' + ((order.total_amount || 0) - (order.paid_amount || 0)).toFixed(2)" value-class="unpaid-amount" />
       <van-cell title="创建时间" :value="formatDate(order.created_at)" />
     </van-cell-group>
 
-    <van-cell-group title="订单明细" v-if="order?.Items">
+    <van-cell-group title="订单明细" v-if="order?.items">
       <van-cell 
-        v-for="item in order.Items" 
+        v-for="item in order.items" 
         :key="item.id"
-        :title="item.Product?.name + ' ' + item.Product?.spec"
+        :title="item.product?.name + ' ' + item.product?.spec"
         :label="`数量：${item.quantity_weight}吨 | 单价：¥${item.unit_price}`"
         :value="'¥' + item.subtotal?.toFixed(2)"
       />

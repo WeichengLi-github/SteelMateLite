@@ -33,6 +33,10 @@ func InitDB(dbPath string) (*gorm.DB, error) {
 		&model.OrderItem{},
 		&model.Payment{},
 		&model.ReconciliationLink{},
+		&model.Vendor{},           // 供应商
+		&model.DailyMarketPrice{}, // 每日行情价格
+		&model.VendorPriceSheet{}, // 供应商报价单（新增）
+		&model.VendorItem{},       // 供应商货源条目（新增）
 	)
 	if err != nil {
 		return nil, err

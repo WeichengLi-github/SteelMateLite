@@ -35,6 +35,8 @@ type OrderItem struct {
 	ID             int     `json:"id" gorm:"primaryKey"`
 	OrderID        int     `json:"order_id" gorm:"not null"`
 	ProductID      int     `json:"product_id" gorm:"not null"`
+	SourceType     string  `json:"source_type" gorm:"default:'OWN'"` // OWN: 自有库存, EXTERNAL: 供应商货源
+	SourceID       *int    `json:"source_id"`                        // 库存批次ID 或 VendorItem ID
 	QuantityPcs    int     `json:"quantity_pcs"`
 	QuantityWeight float64 `json:"quantity_weight" gorm:"not null"`
 	UnitPrice      float64 `json:"unit_price" gorm:"not null"`

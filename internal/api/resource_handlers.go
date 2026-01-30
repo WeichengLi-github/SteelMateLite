@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+
 	"github.com/gin-gonic/gin"
 	"github.com/steelmate/lite/internal/model"
 	"github.com/steelmate/lite/internal/repository"
@@ -16,7 +17,7 @@ func GetProductsHandler(c *gin.Context) {
 	repo := repository.NewProductRepository(db)
 
 	keyword := c.Query("keyword")
-	
+
 	var products []model.Product
 	var err error
 
@@ -64,7 +65,7 @@ func GetCustomersHandler(c *gin.Context) {
 	query := db.Model(&model.Customer{})
 	if keyword != "" {
 		pattern := "%" + keyword + "%"
-		query = query.Where("company_name LIKE ? OR contact_name LIKE ? OR phone LIKE ?", 
+		query = query.Where("company_name LIKE ? OR contact_name LIKE ? OR phone LIKE ?",
 			pattern, pattern, pattern)
 	}
 
@@ -107,11 +108,101 @@ func GetCustomerDetailHandler(c *gin.Context) {
 
 	db := c.MustGet("db").(*gorm.DB)
 	var customer model.Customer
-	
+
 	if err := db.First(&customer, customerID).Error; err != nil {
 		ErrorResponse(c, http.StatusNotFound, "客户不存在")
 		return
 	}
 
 	SuccessResponse(c, customer)
+}
+
+// CreateProductHandler 创建产品
+// POST /api/products
+func CreateProductHandler(c *gin.Context) {
+	var product model.Product
+	if err := c.ShouldBindJSON(&product); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	db := c.MustGet("db").(*gorm.DB)
+	if err := db.Create(&product).Error; err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "创建失败: "+err.Error())
+		return
+	}
+
+	SuccessResponse(c, product)
+}
+
+// UpdateProductHandler 更新产品
+// PATCH /api/products/:id
+func UpdateProductHandler(c *gin.Context) {
+	productID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "invalid product id")
+		return
+	}
+
+	var input struct {
+		Name string `json:"name"`
+		Spec string `json:"spec"`
+		Unit string `json:"unit"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		ErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	db := c.MustGet("db").(*gorm.DB)
+	var product model.Product
+	if err := db.First(&product, productID).Error; err != nil {
+		ErrorResponse(c, http.StatusNotFound, "产品不存在")
+		return
+	}
+
+	// 更新字段
+	if input.Name != "" {
+		product.Name = input.Name
+	}
+	if input.Spec != "" {
+		product.Spec = input.Spec
+	}
+	if input.Unit != "" {
+		product.Unit = input.Unit
+	}
+
+	if err := db.Save(&product).Error; err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "更新失败")
+		return
+	}
+
+	SuccessResponse(c, product)
+}
+
+// DeleteProductHandler 删除产品
+// DELETE /api/products/:id
+func DeleteProductHandler(c *gin.Context) {
+	productID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		ErrorResponse(c, http.StatusBadRequest, "invalid product id")
+		return
+	}
+
+	db := c.MustGet("db").(*gorm.DB)
+
+	// 检查是否有关联的价格记录等
+	var count int64
+	db.Model(&model.DailyMarketPrice{}).Where("product_id = ?", productID).Count(&count)
+	if count > 0 {
+		ErrorResponse(c, http.StatusBadRequest, "该产品已有价格记录，无法删除")
+		return
+	}
+
+	if err := db.Delete(&model.Product{}, productID).Error; err != nil {
+		ErrorResponse(c, http.StatusInternalServerError, "删除失败")
+		return
+	}
+
+	SuccessResponse(c, gin.H{"message": "删除成功"})
 }

@@ -7,12 +7,17 @@ import (
 
 // SetupRouter 配置所有HTTP路由
 // API规范参考：docs/API_spec.md
-func SetupRouter(db *gorm.DB) *gin.Engine {
+// SetupRouter 配置所有HTTP路由
+// API规范参考：docs/API_spec.md
+func SetupRouter(db *gorm.DB, aiService interface{}) *gin.Engine {
 	router := gin.Default()
 
-	// 添加数据库中间件
+	// 添加数据库和AI服务中间件
 	router.Use(func(c *gin.Context) {
 		c.Set("db", db)
+		if aiService != nil {
+			c.Set("aiService", aiService)
+		}
 		c.Next()
 	})
 
@@ -32,12 +37,23 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 			auth.POST("/logout", LogoutHandler)
 		}
 
+		// 供应商管理
+		vendors := api.Group("/vendors")
+		{
+			vendors.GET("", GetVendorsHandler)
+			vendors.POST("", CreateVendorHandler)
+		}
+
 		// 价格市场模块 (docs/API_spec.md § 2)
 		market := api.Group("/market")
 		{
-			market.POST("/prices", CreatePriceHandler)
-			market.GET("/prices", GetPricesHandler)
+			market.POST("/prices", CreateMarketPriceHandler)
+			market.POST("/prices/batch", BatchCreateMarketPriceHandler)
+			market.GET("/prices", GetMarketPricesHandler)
 			market.GET("/prices/trend", GetPriceTrendHandler)
+			market.GET("/prices/compare", GetPriceCompareHandler)
+			market.POST("/prices/parse-image", ParsePriceImageHandler)
+			market.POST("/prices/parse-upload", ParsePriceImageUploadHandler)
 		}
 
 		// 库存管理模块 (docs/API_spec.md § 3)
@@ -78,6 +94,9 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 		{
 			products.GET("", GetProductsHandler)
 			products.GET("/:id", GetProductDetailHandler)
+			products.POST("", CreateProductHandler)
+			products.PATCH("/:id", UpdateProductHandler)
+			products.DELETE("/:id", DeleteProductHandler)
 		}
 
 		// 客户管理 (docs/API_spec.md § 9)
@@ -114,6 +133,21 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 		{
 			finance.GET("/unpaid-orders", GetUnpaidOrdersHandler)
 			finance.GET("/payment-history", GetPaymentHistoryHandler)
+		}
+
+		// 货源聚合模块（新增）
+		source := api.Group("/source")
+		{
+			source.GET("/list", GetSourceListHandler)
+		}
+
+		// 供应商报价单模块（新增）
+		sheets := api.Group("/vendor-sheets")
+		{
+			sheets.GET("", GetVendorSheetsHandler)
+			sheets.POST("/upload", UploadVendorSheetHandler)
+			sheets.GET("/:id/items", GetVendorItemsHandler)
+			sheets.PATCH("/items/:id", UpdateVendorItemHandler)
 		}
 
 		// - 系统配置 (docs/API_spec.md § 10)

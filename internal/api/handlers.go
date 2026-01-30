@@ -54,57 +54,6 @@ func LogoutHandler(c *gin.Context) {
 	ErrorResponse(c, http.StatusNotImplemented, "待实现")
 }
 
-// ========== 价格市场模块 (docs/API_spec.md § 2) ==========
-
-// CreatePriceHandler 录入今日行情
-// POST /api/market/prices
-func CreatePriceHandler(c *gin.Context) {
-	var req struct {
-		ProductID  int     `json:"product_id" binding:"required"`
-		VendorName string  `json:"vendor_name" binding:"required"`
-		Price      float64 `json:"price" binding:"required,gt=0"`
-		PriceType  string  `json:"price_type" binding:"required,oneof=taxed bare"`
-		Remark     string  `json:"remark"`
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		ErrorResponse(c, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	// 获取数据库实例
-	db := c.MustGet("db").(*gorm.DB)
-
-	priceHistory := model.PriceHistory{
-		ProductID:  req.ProductID,
-		VendorName: req.VendorName,
-		Price:      req.Price,
-		PriceType:  req.PriceType,
-		Remark:     req.Remark,
-	}
-
-	if err := db.Create(&priceHistory).Error; err != nil {
-		ErrorResponse(c, http.StatusInternalServerError, "保存失败")
-		return
-	}
-
-	SuccessResponse(c, priceHistory)
-}
-
-// GetPricesHandler 获取当日行情
-// GET /api/market/prices?date=2026-01-23&product_id=5
-func GetPricesHandler(c *gin.Context) {
-	// TODO: 实现价格查询
-	ErrorResponse(c, http.StatusNotImplemented, "待实现")
-}
-
-// GetPriceTrendHandler 价格趋势图数据
-// GET /api/market/prices/trend?product_id=5&days=7
-func GetPriceTrendHandler(c *gin.Context) {
-	// TODO: 实现趋势数据查询
-	ErrorResponse(c, http.StatusNotImplemented, "待实现")
-}
-
 // ========== 库存管理模块 (docs/API_spec.md § 3) ==========
 
 // UploadInventoryHandler 拍照入库

@@ -49,16 +49,16 @@
             
             <div class="order-customer">
               <van-icon name="user-o" />
-              <span>{{ order.Customer?.company_name || '未知客户' }}</span>
+              <span>{{ order.customer?.company_name || '未知客户' }}</span>
             </div>
             
             <div class="order-items">
-              <div v-for="item in order.Items?.slice(0, 2)" :key="item.id" class="item-row">
-                <span class="item-name">{{ item.Product?.name }} {{ item.Product?.spec }}</span>
+              <div v-for="item in order.items?.slice(0, 2)" :key="item.id" class="item-row">
+                <span class="item-name">{{ item.product?.name }} {{ item.product?.spec }}</span>
                 <span class="item-qty">{{ item.quantity_weight }}吨</span>
               </div>
-              <div v-if="order.Items?.length > 2" class="more-items">
-                +{{ order.Items.length - 2 }} 项产品...
+              <div v-if="order.items?.length > 2" class="more-items">
+                +{{ order.items.length - 2 }} 项产品...
               </div>
             </div>
             
@@ -124,7 +124,7 @@ const filteredOrders = computed(() => {
   const keyword = searchKeyword.value.toLowerCase()
   return orders.value.filter(o => 
     o.order_no?.toLowerCase().includes(keyword) ||
-    o.Customer?.company_name?.toLowerCase().includes(keyword)
+    o.customer?.company_name?.toLowerCase().includes(keyword)
   )
 })
 

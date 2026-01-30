@@ -65,6 +65,7 @@
 
       <!-- 快捷入口 -->
       <van-cell-group title="快捷功能" style="margin-top: 16px;">
+        <van-cell title="每日行情" is-link @click="$router.push('/market-price')" icon="chart-trending-o" />
         <van-cell title="库存总览" is-link @click="$router.push('/inventory')" icon="bar-chart-o" />
         <van-cell title="同行对账" is-link @click="$router.push('/reconciliation')" icon="share-o" />
       </van-cell-group>
