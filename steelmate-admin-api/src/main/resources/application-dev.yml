@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:sqlite:steelmate.db
+    driver-class-name: org.sqlite.JDBC
+  
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  
+  servlet:
+    multipart:
+      max-file-size: 10MB      # 单个文件最大 10MB
+      max-request-size: 10MB   # 单次请求最大 10MB
+steelmate:
+  storage:
+    type: local
+    local:
+      path: ./uploads
+      base-url: http://localhost:8080/files/

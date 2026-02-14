@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>报价确认单</title>
+    <style>
+        body {
+            font-family: 'SimSun', 'Arial Unicode MS', 'Microsoft YaHei', sans-serif;
+            padding: 40px;
+            color: #333;
+        }
+
+        .header {
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 15px;
+            margin-bottom: 30px;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #0056b3;
+        }
+
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: right;
+        }
+
+        .info-table-layout {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 15px 0;
+            margin-bottom: 30px;
+        }
+
+        .info-box {
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            vertical-align: top;
+        }
+
+        .info-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #555;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        .info-row {
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .label {
+            display: inline-block;
+            width: 80px;
+            color: #777;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+
+        th {
+            background-color: #0056b3;
+            color: white;
+            padding: 12px 10px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        td {
+            border-bottom: 1px solid #eee;
+            padding: 12px 10px;
+            font-size: 14px;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .total-section {
+            text-align: right;
+            margin-top: 20px;
+            border-top: 2px solid #eee;
+            padding-top: 20px;
+        }
+
+        .total-row {
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .grand-total {
+            font-size: 20px;
+            font-weight: bold;
+            color: #d9534f;
+        }
+
+        .footer {
+            margin-top: 50px;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+            font-size: 12px;
+            color: #777;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <table class="header-table">
+            <tr>
+                <td style="border:none;">
+                    <div class="logo">SteelMate</div>
+                </td>
+                <td style="border:none; text-align:right;">
+                    <div class="title">报价确认单 / QUOTATION</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="info-table-layout">
+        <tr>
+            <td class="info-box" style="width: 48%;">
+                <div class="info-title">卖方信息 (Seller)</div>
+                <div class="info-row"><span class="label">公司名称:</span> SteelMate 钢铁贸易有限公司</div>
+                <div class="info-row"><span class="label">联系人:</span> 销售部</div>
+                <div class="info-row"><span class="label">电话:</span> 400-888-8888</div>
+            </td>
+            <td style="width: 4%;"></td>
+            <td class="info-box" style="width: 48%;">
+                <div class="info-title">买方信息 (Buyer)</div>
+                <div class="info-row"><span class="label">客户名称:</span> <span th:text="${quote.customerName}"></span>
+                </div>
+                <div class="info-row"><span class="label">报价单号:</span> <span th:text="${quote.quoteNo}"></span></div>
+                <div class="info-row"><span class="label">日期:</span> <span
+                        th:text="${#temporals.format(quote.createdAt, 'yyyy-MM-dd HH:mm')}"></span></div>
+            </td>
+        </tr>
+    </table>
+
+    <table>
+        <thead>
+            <tr>
+                <th>序号</th>
+                <th>品名</th>
+                <th>规格</th>
+                <th>材质</th>
+                <th style="text-align: right;">数量(吨)</th>
+                <th style="text-align: right;">单价(元/吨)</th>
+                <th style="text-align: right;">小计(元)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="item, stat : ${items}">
+                <td th:text="${stat.count}">1</td>
+                <td th:text="${item.productName}">螺纹钢</td>
+                <td th:text="${item.spec}">φ20</td>
+                <td th:text="${item.material}">HRB400E</td>
+                <td style="text-align: right;" th:text="${item.targetWeight}">10.00</td>
+                <td style="text-align: right;"
+                    th:text="${#numbers.formatDecimal(item.unitPrice, 1, 'COMMA', 2, 'POINT')}">3500.00</td>
+                <td style="text-align: right;"
+                    th:text="${#numbers.formatDecimal(item.subtotal, 1, 'COMMA', 2, 'POINT')}">35000.00</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="total-section">
+        <div class="total-row">总重量：<span th:text="${quote.totalWeight} + ' 吨'"></span></div>
+        <div class="grand-total">总金额：¥ <span
+                th:text="${#numbers.formatDecimal(quote.totalAmount, 1, 'COMMA', 2, 'POINT')}"></span></div>
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; margin-top: 40px;">
+        <tr>
+            <td style="width: 45%; border-top: 1px solid #333; padding-top: 10px; vertical-align: top;">
+                <div>卖方盖章/签字：</div>
+                <br /><br /><br />
+            </td>
+            <td style="width: 10%;"></td>
+            <td style="width: 45%; border-top: 1px solid #333; padding-top: 10px; vertical-align: top;">
+                <div>买方确认/签字：</div>
+                <br /><br /><br />
+            </td>
+        </tr>
+    </table>
+
+    <div class="footer">
+        <p>备注：本报价单基于当前库存及市场价格生成，有效期 24 小时。</p>
+        <p>Powered by SteelMate Intelligent System</p>
+    </div>
+</body>
+
+</html>

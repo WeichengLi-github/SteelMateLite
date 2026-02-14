@@ -1,0 +1,18 @@
+# 通用配置
+spring:
+  profiles:
+    active: dev
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+  servlet:
+    multipart:
+      max-file-size: 10MB      # 单个文件最大 10MB
+      max-request-size: 10MB   # 单次请求最大 10MB
+
+# 钢材系统业务配置
+steelmate:
+  tax:
+    default-rate: 0.13
+  storage:
+    type: local # 可选: local, minio
